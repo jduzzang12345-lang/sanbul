@@ -1,0 +1,17 @@
+{
+  "name": "산불조심",
+  "short_name": "산불조심",
+  "description": "오늘 날씨로 보는 산불 위험도, 입산 전 점검, 신고·대피 요령",
+  "lang": "ko",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#123222",
+  "theme_color": "#123222",
+  "icons": [
+    {"src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png"},
+    {"src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}

@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>산불조심</title>
+<meta name="theme-color" content="#123222">
+<meta name="description" content="내 지역 산불 위험, 지도로 산불 위치 신고, 대피 요령">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="산불조심">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+<style>
+/* VOICE: 산에서 급할 때 한 손으로 쓰는 안전 도구 — 짧고 분명하게
+   IDEA: 산 입구 위험 표지판 + 산불감시원의 현장 수첩(위치 번호, 방향, 거리)
+   PICTURE: 홈은 위험 표지판 계기판, 신고는 지도 가운데 조준점
+   COLOUR and TYPE: 짙은 숲 초록 / 표지판 크림 / 불꽃 주황, Black Han Sans + Noto Sans KR
+   LAYOUT: 화면 4개(홈·지도·수칙·신고) + 가운데 불꽃 신고 버튼이 있는 하단 탭 */
+:root{color-scheme:light dark;
+--bg:light-dark(#f4efe2,#0d1611);--card:light-dark(#fffbf2,#16241c);--card2:light-dark(#efe7d5,#1d2f24);
+--ink:light-dark(#17231b,#eef3ea);--mute:light-dark(#5b6a5f,#a3b5a7);--line:light-dark(#e1d7c2,#283b2f);
+--forest:#1f5b3b;--deep:#123222;--flame:#d9401a;--flame2:#ff7a3d;--sun:#f2b33d}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans KR",system-ui,sans-serif;word-break:keep-all;overflow-wrap:break-word;overflow-x:clip}
+h1,h2,h3,.disp{font-family:"Black Han Sans","Noto Sans KR",sans-serif;font-weight:400;line-height:1.1;margin:0;text-wrap:balance}
+button{font:inherit;color:inherit;cursor:pointer}
+a{color:inherit}
+:focus-visible{outline:3px solid var(--flame2);outline-offset:2px}
+[hidden]{display:none!important}
+
+/* 상단 바 */
+.bar{position:sticky;top:0;z-index:1000;background:var(--deep);color:#f3efe2;padding:calc(env(safe-area-inset-top) + 10px) 16px 10px;display:flex;align-items:center;gap:10px;min-height:60px}
+.bar h1{font-size:24px;flex:1}
+.bar .back{width:44px;height:44px;margin-left:-8px;border:0;background:none;color:#fff;border-radius:12px;display:grid;place-items:center}
+.chip{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:6px 12px;border-radius:999px;border:1px solid #ffffff33;background:#ffffff14;color:#fff;font-size:15px;font-weight:500;max-width:60vw}
+.chip span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+svg.i{width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+
+.screen{display:none;padding:16px 16px calc(110px + env(safe-area-inset-bottom));max-width:720px;margin:0 auto}
+.screen.on{display:block}
+.season{display:flex;align-items:center;gap:10px;background:var(--card2);border-radius:14px;padding:10px 14px;font-weight:500;font-size:15px}
+.season b{color:var(--flame)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:16px}
+.stack{display:grid;gap:14px}
+
+/* 위험 표지판 */
+.risk{position:relative;overflow:hidden;border-radius:22px;color:#fff;min-height:260px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);align-items:end}
+.risk .sky{position:absolute;inset:0}
+.risk svg.scene{position:absolute;inset:0;width:100%;height:100%}
+.risk .txt{position:relative;padding:18px;align-self:start}
+.risk .lv{font-family:"Black Han Sans";font-size:clamp(44px,13vw,60px);line-height:1;text-shadow:0 2px 0 #0003}
+.risk .sub{font-size:14px;opacity:.95;margin-top:6px}
+.risk .adv{position:relative;grid-column:1/-1;background:#0d1f15cc;padding:12px 18px;font-size:15px;backdrop-filter:blur(4px)}
+.tag{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:99px;background:#ffffff2e;vertical-align:middle;margin-left:6px}
+
+.wx{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.wx div{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:10px 6px;text-align:center}
+.wx b{display:block;font-size:22px;font-variant-numeric:tabular-nums;line-height:1.2}
+.wx small{font-size:13px;color:var(--mute)}
+.meta{font-size:13px;color:var(--mute);display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center}
+.linkbtn{border:0;background:none;color:var(--forest);font-weight:700;min-height:40px;padding:0 4px;text-decoration:underline;text-underline-offset:3px}
+:root:not([data-theme=light]) .linkbtn{color:light-dark(var(--forest),#7fd0a0)}
+
+details.sim summary{list-style:none;display:flex;justify-content:space-between;align-items:center;min-height:44px;font-weight:700;cursor:pointer}
+details.sim summary::-webkit-details-marker{display:none}
+details.sim summary::after{content:"＋";color:var(--mute)}details.sim[open] summary::after{content:"－"}
+.sl{display:grid;grid-template-columns:1fr auto;gap:2px 10px;margin-top:6px;font-weight:500}
+.sl output{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.sl input{grid-column:1/-1;width:100%;height:40px;accent-color:var(--flame)}
+
+.quick{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.quick button{display:grid;justify-items:center;gap:6px;padding:14px 6px;border-radius:18px;border:1px solid var(--line);background:var(--card);font-weight:700;font-size:14px;min-height:96px}
+.quick .ic{width:44px;height:44px;border-radius:14px;display:grid;place-items:center;background:var(--card2);color:var(--forest)}
+:root:not([data-theme=light]) .quick .ic{color:light-dark(var(--forest),#7fd0a0)}
+.quick small{font-weight:500;color:var(--mute);font-size:12px}
+.links{display:flex;flex-wrap:wrap;gap:8px}
+.links a{flex:1 1 140px;display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:48px;padding:10px 14px;border-radius:14px;background:var(--card);border:1px solid var(--line);text-decoration:none;font-weight:500;font-size:15px}
+
+/* 지도 */
+.mapwrap{position:relative;z-index:0;isolation:isolate;border-radius:20px;overflow:hidden;border:1px solid var(--line);background:#d9e2d3}
+.mapwrap .map{position:absolute;inset:0}
+.cross{position:absolute;left:50%;top:50%;width:56px;height:56px;margin:-28px 0 0 -28px;pointer-events:none;z-index:500}
+.mapnote{position:absolute;inset:auto 10px 10px 10px;z-index:600;background:#000b;color:#fff;border-radius:12px;padding:10px 12px;font-size:14px}
+.mapbtns{position:absolute;top:10px;right:10px;z-index:600;display:grid;gap:8px}
+.mapbtns button{width:48px;height:48px;border-radius:14px;border:0;background:#fff;color:#123222;box-shadow:0 2px 8px #0003;display:grid;place-items:center;font-size:12px;font-weight:700}
+.mapbtns button.on{background:#123222;color:#fff}
+.readout{display:grid;gap:4px}
+.gnum{font-family:"Black Han Sans";font-size:clamp(30px,9vw,40px);line-height:1.1;letter-spacing:.02em;color:light-dark(#123222,#bfe8cc);font-variant-numeric:tabular-nums}
+.rl{font-size:13px;color:var(--mute)}
+.rv{font-weight:700;overflow-wrap:anywhere}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:52px;padding:10px 16px;border-radius:16px;border:1.5px solid var(--line);background:var(--card);font-weight:700;text-decoration:none;text-align:center}
+.btn.pri{background:var(--flame);border-color:var(--flame);color:#fff}
+.btn.dark{background:var(--deep);border-color:var(--deep);color:#fff}
+.btn.full{width:100%}
+.kin{width:100%;min-height:52px;padding:10px 14px;border-radius:14px;border:1.5px solid var(--line);background:var(--card);color:inherit;font:inherit;font-size:16px}
+.kst{font-size:14px;font-weight:700;min-height:1.2em}.kst.ok{color:#1d7a3a}.kst.bad{color:var(--flame)}
+.ksteps{margin:0;padding-left:20px;display:grid;gap:4px}
+.krow{display:grid;grid-template-columns:1fr 2fr;gap:8px}
+.khint{display:block;margin-top:8px;padding:0;border:0;background:none;color:var(--flame);font:inherit;font-size:13px;font-weight:700;text-decoration:underline;text-align:left}
+.leaflet-container{font:13px "Noto Sans KR",sans-serif}
+
+/* 신고 단계 */
+.steps{display:flex;gap:6px;margin-bottom:4px}
+.steps i{flex:1;height:6px;border-radius:9px;background:var(--line)}.steps i.on{background:var(--flame)}
+.stepT{display:flex;align-items:baseline;gap:8px}
+.stepT h2{font-size:26px}.stepT span{color:var(--mute);font-size:14px}
+.rel{background:var(--card2);border-radius:14px;padding:10px 14px;font-weight:500}
+.addr{display:grid;gap:6px}.kv{display:grid;grid-template-columns:5.2em minmax(0,1fr);gap:8px;align-items:baseline}.kv b{overflow-wrap:anywhere}
+.jur{background:color-mix(in srgb,var(--forest) 14%,var(--card))}
+.jbox{display:grid;gap:8px;background:var(--card2);border-radius:16px;padding:12px 14px}
+#jCall small{font-weight:500}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips button{min-height:46px;padding:8px 14px;border-radius:999px;border:1.5px solid var(--line);background:var(--card);font-weight:500}
+.chips button[aria-pressed=true]{background:var(--deep);border-color:var(--deep);color:#fff}
+textarea{width:100%;min-height:90px;font:inherit;font-size:16px;padding:12px;border-radius:14px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);resize:vertical}
+.photos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.photos .ph{position:relative;aspect-ratio:1;border-radius:16px;overflow:hidden;background:var(--card2);border:1.5px dashed var(--line);display:grid;place-items:center;color:var(--mute)}
+.photos img{width:100%;height:100%;object-fit:cover}
+.photos .x{position:absolute;top:6px;right:6px;width:32px;height:32px;border-radius:50%;border:0;background:#000a;color:#fff;font-size:18px;line-height:1}
+.prev{white-space:pre-wrap;background:var(--card2);border-radius:14px;padding:12px;font-size:14px;overflow-wrap:anywhere;margin:0}
+.toast{position:fixed;left:50%;bottom:calc(100px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#111d;color:#fff;padding:10px 16px;border-radius:12px;z-index:1200;font-size:15px;width:max-content;max-width:min(90vw,420px);text-align:center}
+
+/* 수칙 */
+.menu{list-style:none;margin:0;padding:0;background:var(--card);border:1px solid var(--line);border-radius:20px;overflow:hidden}
+.menu li+li{border-top:1px solid var(--line)}
+.menu button{width:100%;display:flex;align-items:center;gap:14px;padding:14px 16px;border:0;background:none;text-align:left;min-height:64px}
+.menu .ic{width:42px;height:42px;border-radius:12px;display:grid;place-items:center;background:var(--card2);color:var(--flame);flex:none}
+.menu b{display:block}.menu small{color:var(--mute);font-size:13px}
+.menu .chev{margin-left:auto;color:var(--mute)}
+.num{counter-reset:s;list-style:none;padding:0;margin:0;display:grid;gap:14px}
+.num li{counter-increment:s;display:grid;grid-template-columns:40px 1fr;gap:12px}
+.num li::before{content:counter(s);width:36px;height:36px;border-radius:50%;background:var(--forest);color:#fff;display:grid;place-items:center;font-weight:700}
+.num b{display:block}
+.check{list-style:none;margin:0;padding:0}
+.check li+li{border-top:1px solid var(--line)}
+.check label{display:flex;gap:14px;align-items:center;min-height:56px;padding:6px 0;cursor:pointer}
+.check input{width:24px;height:24px;accent-color:var(--forest);flex:none}
+.check input:checked+span{color:var(--mute);text-decoration:line-through}
+.meter{height:10px;background:var(--line);border-radius:99px;overflow:hidden}.meter i{display:block;height:100%;background:var(--forest);transition:width .3s}
+.law{display:grid;gap:10px}
+.law div{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px}
+.law b{display:block;margin-bottom:4px}
+.law p{margin:0 0 8px;color:var(--mute);font-size:15px}
+.pen{display:inline-block;background:color-mix(in srgb,var(--flame) 14%,transparent);color:var(--flame);font-weight:700;font-size:14px;padding:4px 10px;border-radius:10px}
+.note{font-size:13px;color:var(--mute);margin:0}
+
+/* 하단 탭 + 신고 버튼 */
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:1000;background:var(--deep);display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:end;padding:0 4px env(safe-area-inset-bottom)}
+.tabs a{display:grid;justify-items:center;gap:2px;min-height:64px;padding-top:10px;color:#a9c2b1;text-decoration:none;font-size:12px;font-weight:500}
+.tabs a.on{color:#fff}.tabs a.on svg{color:var(--sun)}
+.tabs .fab{display:grid;justify-items:center;gap:2px;border:0;background:none;color:#fff;font-size:12px;font-weight:700;padding-bottom:8px}
+.tabs .fab span{width:66px;height:66px;margin-top:-26px;border-radius:50%;background:radial-gradient(circle at 35% 30%,var(--flame2),var(--flame) 70%);display:grid;place-items:center;box-shadow:0 6px 16px #d9401a66,0 0 0 5px var(--deep)}
+.tabs .fab svg{width:30px;height:30px}
+
+.sheet{position:fixed;inset:0;z-index:1100;display:none}
+.sheet.on{display:block}
+.sheet .bg{position:absolute;inset:0;background:#0009}
+.sheet .pan{position:absolute;left:0;right:0;bottom:0;background:var(--bg);border-radius:24px 24px 0 0;padding:10px 16px calc(20px + env(safe-area-inset-bottom));display:grid;gap:10px;max-width:720px;margin:0 auto;animation:up .22s ease-out}
+@keyframes up{from{transform:translateY(40px);opacity:0}}
+.sheet .grab{width:44px;height:5px;border-radius:9px;background:var(--line);margin:0 auto 6px}
+.sheet h2{font-size:24px}
+.opt{display:flex;align-items:center;gap:14px;padding:14px;border-radius:18px;border:1px solid var(--line);background:var(--card);text-decoration:none;text-align:left;width:100%;min-height:72px}
+.opt .ic{width:48px;height:48px;border-radius:14px;display:grid;place-items:center;flex:none;color:#fff}
+.opt b{display:block;font-size:17px}.opt small{color:var(--mute);font-size:13px}
+.install{display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:var(--card2);border-radius:14px;padding:10px 14px;font-size:14px}
+.install button{min-height:40px;border-radius:10px;border:0;padding:6px 12px;font-weight:700;background:var(--deep);color:#fff}
+.say{display:grid;gap:6px;border:2px solid var(--flame);background:var(--card)}
+.say .line{margin:0;font-size:20px;font-weight:700;line-height:1.4}
+.gbig{font-family:"Black Han Sans";font-size:clamp(44px,14vw,64px);line-height:1.05;color:var(--flame);letter-spacing:.02em;font-variant-numeric:tabular-nums}
+.spell{font-size:18px;font-weight:700;color:var(--mute);letter-spacing:.04em}
+body.calling .tabs{display:none}
+body.calling .screen{padding-bottom:calc(120px + env(safe-area-inset-bottom))}
+.callbar{position:fixed;left:0;right:0;bottom:0;z-index:1000;padding:12px 16px calc(12px + env(safe-area-inset-bottom));background:linear-gradient(transparent,var(--bg) 30%)}
+.callbar .btn{width:100%;max-width:688px;margin:0 auto;display:flex;min-height:68px;font-size:22px;border-radius:20px;box-shadow:0 8px 20px #d9401a55}
+.callbar svg{width:28px;height:28px}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+@media(max-width:360px){.wx b{font-size:19px}.risk{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+
+<header class="bar">
+  <button class="back" id="back" hidden aria-label="뒤로"><svg class="i" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+  <h1 id="title">산불조심</h1>
+  <button class="chip" id="regChip" aria-label="지역 바꾸기"><svg class="i" viewBox="0 0 24 24" style="width:18px;height:18px"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg><span id="regName">내 위치</span></button>
+</header>
+
+<!-- 홈 -->
+<main class="screen" data-s="home">
+  <div class="stack">
+    <div class="install" id="install" hidden><span id="instTxt">홈 화면에 앱으로 설치할 수 있어요.</span><button id="instBtn" hidden>설치</button><button id="instX" style="background:transparent;color:inherit;border:1px solid var(--line)">닫기</button></div>
+    <div class="season" id="season"></div>
+    <section class="risk" id="risk" aria-live="polite">
+      <svg class="scene" id="scene" viewBox="0 0 400 280" preserveAspectRatio="xMidYMax slice" aria-hidden="true"></svg>
+      <div class="txt"><div class="sub">오늘 산불 위험 <span class="tag">추정</span></div><div class="lv" id="lv">—</div><div class="sub" id="score"></div></div>
+      <div></div>
+      <div class="adv" id="adv">날씨를 불러오는 중입니다.</div>
+    </section>
+    <div class="wx" id="wx">
+      <div><b id="wT">—</b><small>기온 ℃</small></div>
+      <div><b id="wH">—</b><small>습도 %</small></div>
+      <div><b id="wW">—</b><small>바람 m/s</small></div>
+      <div><b id="wD">—</b><small>건조 일수</small></div>
+    </div>
+    <div class="meta"><span id="wxMeta">실시간 날씨 불러오는 중…</span><button class="linkbtn" id="wxRe">새로고침</button></div>
+    <details class="card sim" id="sim">
+      <summary>날씨를 바꿔 위험도 보기</summary>
+      <label class="sl" for="sH">습도 <output id="oH"></output><input type="range" id="sH" min="5" max="100"></label>
+      <label class="sl" for="sW">바람 <output id="oW"></output><input type="range" id="sW" min="0" max="15" step="0.5"></label>
+      <label class="sl" for="sD">비 안 온 날 <output id="oD"></output><input type="range" id="sD" min="0" max="20"></label>
+      <label class="sl" for="sT">기온 <output id="oT"></output><input type="range" id="sT" min="-10" max="35"></label>
+      <p class="note" style="margin-top:8px">습도·바람·건조 일수·기온으로 계산한 참고값입니다. 공식 예보는 아래 산불위험예보를 확인하세요.</p>
+    </details>
+    <div class="quick">
+      <button data-go="guide-check"><span class="ic"><svg class="i" viewBox="0 0 24 24"><path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9"/></svg></span>입산 전 점검<small id="qCheck"></small></button>
+      <button data-go="map"><span class="ic"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></span>위치 번호<small>지도에서 확인</small></button>
+      <button data-go="guide-mountain"><span class="ic"><svg class="i" viewBox="0 0 24 24"><path d="M13 4a1 1 0 1 0 0-.01"/><path d="M7 21l3-6 3 2v4"/><path d="M10 15l1-5 4 3 3 1"/><path d="M8 11l3-1"/></svg></span>대피 요령<small>불이 났을 때</small></button>
+    </div>
+    <div class="links">
+      <a href="https://forestfire.nifos.go.kr">산불위험예보 (공식)<svg class="i" viewBox="0 0 24 24"><path d="M7 17L17 7M9 7h8v8"/></svg></a>
+      <a href="https://www.weather.go.kr/w/index.do">기상청 날씨<svg class="i" viewBox="0 0 24 24"><path d="M7 17L17 7M9 7h8v8"/></svg></a>
+      <a href="#" id="kOpen">정확한 주소 설정<small id="kOpenSt" style="font-weight:400;color:var(--mute)"></small></a>
+    </div>
+    <p class="note" style="margin-top:18px;text-align:center;font-size:13px;line-height:1.6">개발자 <b>정동욱</b><br><span style="display:inline-flex;align-items:center;gap:6px;vertical-align:middle"><img src="icons/org-logo.png" alt="" width="28" height="28" style="border-radius:50%;box-shadow:0 0 0 1px var(--line)">영주시 하망동행정복지센터</span></p>
+    <p class="note" style="margin-top:14px;font-size:11px">자료 출처: 읍·면·동 경계 통계청 SGIS(공공누리 제1유형)·vuski/admdongkor(CC BY 4.0) · 시·군·구 경계 korea-sigungu-geocoding(MIT) · 지번·도로명 주소 카카오(설정 시) · 지도·길 이름 © OpenStreetMap 기여자 · 날씨 Open-Meteo</p>
+  </div>
+</main>
+
+<!-- 지도: 위치 번호 -->
+<main class="screen" data-s="map">
+  <div class="stack">
+    <div class="mapwrap" style="height:min(56vh,460px)">
+      <div class="map" id="map1"></div>
+      <svg class="cross" viewBox="0 0 56 56" aria-hidden="true"><circle cx="28" cy="28" r="12" fill="none" stroke="#123222" stroke-width="3"/><circle cx="28" cy="28" r="12" fill="none" stroke="#fff" stroke-width="1.2"/><path d="M28 2v14M28 40v14M2 28h14M40 28h14" stroke="#123222" stroke-width="3"/><circle cx="28" cy="28" r="2.5" fill="#d9401a"/></svg>
+      <div class="mapbtns"><button id="m1Me" aria-label="내 위치로"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="7"/></svg></button><button id="m1Topo" aria-pressed="false">등산</button></div>
+      <div class="mapnote" id="m1Note" hidden></div>
+    </div>
+    <div class="card readout">
+      <span class="rl">지도 가운데의 국가지점번호</span>
+      <div class="gnum" id="m1Grid">—</div>
+      <span class="rv" id="m1Addr"></span>
+      <span class="rl" id="m1LL"></span>
+    </div>
+    <div class="two"><button class="btn" id="m1G">구글 지도로 보기</button><button class="btn pri" id="m1Report">이 위치로 신고</button></div>
+    <p class="note">국가지점번호는 산 곳곳의 노란 표지판에 적힌 위치 번호와 같은 방식(10m 격자)으로 계산합니다. 지도를 움직이면 가운데 위치의 번호가 바뀝니다.</p>
+  </div>
+</main>
+
+<!-- 신고 -->
+<main class="screen" data-s="report">
+  <div class="stack">
+    <section id="r1" class="stack">
+      <div class="stepT"><h2>불이 난 곳</h2></div>
+      <p class="note" style="font-size:15px">지도를 움직여 조준점을 연기·불이 보이는 곳에 맞추세요. 정확히 모르면 내 위치 그대로 두세요.</p>
+      <div class="mapwrap" style="height:min(46vh,380px)">
+        <div class="map" id="map2"></div>
+        <svg class="cross" viewBox="0 0 56 56" aria-hidden="true"><path d="M28 6c6 8 11 12 11 20a11 11 0 0 1-22 0c0-6 3-9 5-12 1 3 3 5 5 5 0-5-1-9 1-13z" fill="#d9401a" stroke="#fff" stroke-width="2"/></svg>
+        <div class="mapbtns"><button id="m2Me" aria-label="내 위치로"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="7"/></svg></button><button id="m2Topo" aria-pressed="false">등산</button></div>
+        <div class="mapnote" id="m2Note" hidden></div>
+      </div>
+      <div class="card readout">
+        <span class="rl">불 위치 국가지점번호</span>
+        <div class="gnum" id="fGrid">—</div>
+        <div class="addr" id="fAddr"></div>
+        <div class="rel" id="fRel">내 위치를 찾는 중…</div>
+        <div class="rel jur" id="fJur">관할 확인 중…</div>
+        <button class="btn" id="m2G">구글 지도로 이 위치 보기</button>
+      </div>
+      <button class="btn pri full" id="toCall"><svg class="i" viewBox="0 0 24 24"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/></svg>이 위치로 119 신고</button>
+    </section>
+
+  </div>
+</main>
+
+<!-- 통화 화면: 위치를 보며 119에 말하기 -->
+<main class="screen" data-s="call">
+  <div class="stack">
+    <section class="say card" aria-live="polite">
+      <span class="rl">전화가 연결되면 이렇게 말하세요</span>
+      <p class="line">"산불 신고합니다."</p>
+      <p class="line"><span id="cWho">내 위치</span>는 국가지점번호</p>
+      <div class="gbig" id="cGrid">위치 찾는 중…</div>
+      <div class="spell" id="cRead"></div>
+      <p class="line" id="cAddr"></p>
+      <p class="line" id="cPeak" hidden></p>
+      <p class="line" id="cRel" hidden></p>
+      <p class="line" id="cCond" hidden></p>
+      <span class="rl" id="cLL"></span>
+    </section>
+    <div>
+      <span class="rl">보이는 상황을 누르면 위 문장에 들어가요</span>
+      <div class="chips" id="conds" style="margin-top:8px"></div>
+    </div>
+    <div class="two"><button class="btn" id="cMap">지도에서 불 위치 바꾸기</button><button class="btn" id="cG">구글 지도로 보기</button></div>
+    <div id="jCard"></div>
+    <p class="note" id="callTip">전화가 걸린 뒤에도 화면 맨 위 알림창을 내리면 이 위치가 보입니다. 통화 중 스피커를 켜고 이 화면을 보며 말해도 됩니다.</p>
+  </div>
+  <div class="callbar"><button class="btn pri" id="call119"><svg class="i" viewBox="0 0 24 24"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/></svg>119 전화 걸기</button></div>
+</main>
+
+<!-- 수칙 -->
+<main class="screen" data-s="guide">
+  <ul class="menu" id="gMenu"></ul>
+  <p class="note" style="margin-top:14px">봄철 산불조심기간 2월 1일 ~ 5월 15일 · 가을철 산불조심기간 11월 1일 ~ 12월 15일</p>
+</main>
+<main class="screen" data-s="guide-detail"><div class="stack" id="gBody"></div></main>
+
+<nav class="tabs" aria-label="메뉴">
+  <a href="#home" data-t="home"><svg class="i" viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>홈</a>
+  <a href="#map" data-t="map"><svg class="i" viewBox="0 0 24 24"><path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/></svg>위치 번호</a>
+  <button class="fab" id="fab" aria-label="산불 신고"><span><svg class="i" viewBox="0 0 24 24" style="stroke:#fff"><path d="M12 3c3 4 6 6 6 11a6 6 0 0 1-12 0c0-3 2-5 3-7 1 2 2 3 3 3 0-3-1-5 0-7z"/></svg></span>신고</button>
+  <a href="#guide" data-t="guide"><svg class="i" viewBox="0 0 24 24"><path d="M4 5a2 2 0 0 1 2-2h12v16H6a2 2 0 0 0-2 2z"/><path d="M4 19V5M9 8h6M9 12h6"/></svg>안전 수칙</a>
+  <a href="#guide-law" data-t="guide-law"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/></svg>금지 행위</a>
+</nav>
+
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="shT">
+  <div class="bg" data-close></div>
+  <div class="pan">
+    <div class="grab"></div>
+    <h2 id="shT">산불 신고</h2>
+    <button class="opt" id="shCall"><span class="ic" style="background:#d9401a"><svg class="i" viewBox="0 0 24 24"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/></svg></span><span><b>119 전화 (위치 보며 말하기)</b><small>내 국가지점번호: <span id="shGrid">확인 중</span></small></span></button>
+    <button class="opt" data-go="report" data-close><span class="ic" style="background:#123222"><svg class="i" viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg></span><span><b>불 위치를 지도에서 정하고 전화</b><small>불이 멀리 보일 때. 거리·방향을 계산해 드려요</small></span></button>
+    <button class="opt" data-close style="justify-content:center;min-height:52px">닫기</button>
+  </div>
+</div>
+
+<div class="sheet" id="regSheet" role="dialog" aria-modal="true" aria-labelledby="rgT">
+  <div class="bg" data-close></div>
+  <div class="pan">
+    <div class="grab"></div>
+    <h2 id="rgT">지역 선택</h2>
+    <div class="chips" id="regList"></div>
+  </div>
+</div>
+
+<div class="sheet" id="kSheet" role="dialog" aria-modal="true" aria-labelledby="kT">
+  <div class="bg" data-close></div>
+  <div class="pan">
+    <div class="grab"></div>
+    <h2 id="kT">정확한 주소 (카카오)</h2>
+    <p class="note">카카오 주소 서비스를 연결하면 불 위치를 <b>지번·도로명 주소</b>까지 알려줘요. 산이면 '산 12-3' 같은 산 번지로 나옵니다. 키는 이 휴대폰에만 저장돼요.</p>
+    <ol class="note ksteps">
+      <li>카카오 개발자 사이트에 카카오 계정으로 로그인 → <b>내 애플리케이션 → 애플리케이션 추가</b></li>
+      <li>만든 앱의 <b>앱 키</b>에서 <b>REST API 키</b> 복사</li>
+      <li><b>카카오맵 → 사용 설정</b>을 <b>ON</b>으로 (메뉴 이름은 조금 다를 수 있어요)</li>
+    </ol>
+    <a class="btn full" href="https://developers.kakao.com/console/app">카카오 개발자 사이트 열기</a>
+    <input id="kKey" class="kin" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="latin" placeholder="REST API 키 붙여넣기" aria-label="카카오 REST API 키">
+    <div class="kst" id="kSt" role="status"></div>
+    <div class="krow"><button class="btn" id="kDel">지우기</button><button class="btn pri" id="kSave">저장하고 확인</button></div>
+  </div>
+</div>
+
+<div class="toast" id="toast" hidden></div>
+
+<script src="vendor/leaflet/leaflet.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
