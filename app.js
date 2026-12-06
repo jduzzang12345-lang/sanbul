@@ -102,11 +102,12 @@ function kakaoViaSdk(p,js){return kakaoSdk(js).then(g=>new Promise(ok=>{const t=
   g.coord2Address(p.lon,p.lat,(res,st)=>{clearTimeout(t);const S=kakao.maps.services.Status;ok(st===S.OK?{code:200,d:{documents:res}}:st===S.ZERO_RESULT?{code:200,d:{documents:[]}}:{code:500})})})).catch(()=>({code:403}))}
 let kakaoState='',kId=0;const kWait=new Map();
 window.__kakaoRes=(id,code,body)=>{const f=kWait.get(id);if(f){kWait.delete(id);f(code,body)}};
-function kakaoRaw(p,key,sig){if(key.startsWith('js:'))return kakaoViaSdk(p,key.slice(3));const q=`x=${p.lon.toFixed(6)}&y=${p.lat.toFixed(6)}`;
-  if(NATIVE&&NATIVE.kakaoGet)return new Promise(ok=>{const id=++kId,t=setTimeout(()=>{kWait.delete(id);ok({code:0})},10000);
-    kWait.set(id,(code,body)=>{clearTimeout(t);let d=null;try{d=JSON.parse(body)}catch(e){}ok({code,d})});NATIVE.kakaoGet(id,q,key)});
+function kakaoRaw(p,key,sig){if(key.startsWith('js:'))return kakaoViaSdk(p,key.slice(3));return kakaoReq('geo/coord2address',`x=${p.lon.toFixed(6)}&y=${p.lat.toFixed(6)}`,key,sig)}
+function kakaoReq(path,q,key,sig){
+  if(NATIVE&&(NATIVE.kakaoApi||(NATIVE.kakaoGet&&path==='geo/coord2address')))return new Promise(ok=>{const id=++kId,t=setTimeout(()=>{kWait.delete(id);ok({code:0})},10000);
+    kWait.set(id,(code,body)=>{clearTimeout(t);let d=null;try{d=JSON.parse(body)}catch(e){}ok({code,d})});NATIVE.kakaoApi?NATIVE.kakaoApi(id,path,q,key):NATIVE.kakaoGet(id,q,key)});
   const ac=new AbortController(),t=setTimeout(()=>ac.abort(),8000),off=()=>ac.abort();sig&&sig.addEventListener('abort',off,{once:true});
-  return fetch('https://dapi.kakao.com/v2/local/geo/coord2address.json?'+q,{headers:{Authorization:'KakaoAK '+key},signal:ac.signal})
+  return fetch(`https://dapi.kakao.com/v2/local/${path}.json?`+q,{headers:{Authorization:'KakaoAK '+key},signal:ac.signal})
     .then(async r=>({code:r.status,d:await r.json().catch(()=>null)})).catch(()=>({code:sig&&sig.aborted?-1:0})).finally(()=>{clearTimeout(t);sig&&sig.removeEventListener('abort',off)});
 }
 async function kakaoAddr(p,sig,key=kakaoKey()){if(!key)return null;const {code,d}=await kakaoRaw(p,key,sig);if(code===-1)return null;
@@ -117,11 +118,11 @@ async function kakaoAddr(p,sig,key=kakaoKey()){if(!key)return null;const {code,d
 const KMSG={ok:'연결됨 · 지번·도로명 주소를 알려줘요',bad:'키가 맞지 않아요. REST API 키인지 확인해 주세요.',off:'카카오맵 사용 설정이 꺼져 있거나, 이 웹 주소가 카카오에 등록되지 않았어요.',limit:'오늘 쓸 수 있는 양을 다 썼어요. 내일 다시 됩니다.',net:'카카오에 연결하지 못했어요. 인터넷을 확인해 주세요.',err:'카카오 주소 서비스에 문제가 있어요.'};
 function kakaoOpenSt(){const e=$('#kOpenSt');if(e)e.textContent=kakaoKey()?(kakaoState&&kakaoState!=='ok'?'확인 필요':'켜짐'):'꺼짐'}
 $('#kOpen').onclick=e=>{e.preventDefault();$('#kKey').value=store.get('kakao','');$('#kKey').placeholder=(KAKAO_BUILTIN||KAKAO_JS)?'앱 기본 키 사용 중 (따로 넣지 않아도 돼요)':'REST API 키 붙여넣기';const st=$('#kSt');st.className='kst';st.textContent=kakaoKey()&&kakaoState?KMSG[kakaoState]||'':'';if(kakaoState==='ok')st.classList.add('ok');else if(kakaoState)st.classList.add('bad');openSheet('#kSheet')};
-$('#kDel').onclick=()=>{store.set('kakao','');$('#kKey').value='';kakaoState='';placeCache.clear();const st=$('#kSt');st.className='kst';st.textContent=(KAKAO_BUILTIN||KAKAO_JS)?'내 키를 지웠어요. 앱 기본 키로 계속 알려줘요.':'지웠어요. 읍·면·동까지만 알려줘요.';kakaoOpenSt();refreshPlaces()};
+$('#kDel').onclick=()=>{store.set('kakao','');$('#kKey').value='';kakaoState='';placeCache.clear();officeCache.clear();office=null;const st=$('#kSt');st.className='kst';st.textContent=(KAKAO_BUILTIN||KAKAO_JS)?'내 키를 지웠어요. 앱 기본 키로 계속 알려줘요.':'지웠어요. 읍·면·동까지만 알려줘요.';kakaoOpenSt();refreshPlaces()};
 $('#kSave').onclick=async()=>{const key=$('#kKey').value.replace(/\s+/g,'');const st=$('#kSt');st.className='kst';
   if(!/^[0-9a-f]{32}$/i.test(key)){st.classList.add('bad');st.textContent='REST API 키는 영문·숫자 32자예요. 다시 붙여넣어 주세요.';return}
   st.textContent='확인 중…';const k=await kakaoAddr({lat:36.8057,lon:128.6240},null,key);
-  if(k){store.set('kakao',key);placeCache.clear();st.classList.add('ok');st.textContent='연결됨 · 예) 영주시청: '+(k.road||k.jibun||'');kakaoOpenSt();refreshPlaces()}
+  if(k){store.set('kakao',key);placeCache.clear();officeCache.clear();office=null;st.classList.add('ok');st.textContent='연결됨 · 예) 영주시청: '+(k.road||k.jibun||'');kakaoOpenSt();refreshPlaces()}
   else{st.classList.add('bad');st.textContent=KMSG[kakaoState]||'확인하지 못했어요.'}};
 function refreshPlaces(){if(center1&&$('#m1Addr'))map1Move(center1,true);if(placeFor)loadPlace(placeFor)}
 kakaoOpenSt();
@@ -181,14 +182,49 @@ async function updateJur(p){
   if(!hits.length){jur=null;$('#fJur').textContent='관할: 국내 시·군·구 범위 밖';renderJur();return}
   const j=hits[0];jur={...j,dong,edge:hits.length>1?hits.map(h=>h.sgg).join(' 또는 '):''};
   $('#fJur').textContent=jur.edge?`관할: ${j.sido} ${jur.edge} 경계 부근`:`관할: ${j.sido} ${j.sgg}${dong&&!j.sgg.includes(dong)?' '+dong:''}`;
-  renderJur();renderCall();
+  renderJur();renderCall();updateOffice(p);
+}
+/* 관할 읍·면·동 행정복지센터 대표전화: 카카오 장소 정보에 등록된 번호만 쓰고, 없으면 찾기 링크 */
+const officeCache=new Map();let office=null;
+const OFFICE_RE=/(행정복지센터|주민센터|읍사무소|면사무소|동사무소)$/;
+function kakaoPlaces(q,p,key){
+  if(key.startsWith('js:'))return kakaoSdk(key.slice(3)).then(()=>new Promise(ok=>{const t=setTimeout(()=>ok({code:0}),8000);
+    new kakao.maps.services.Places().keywordSearch(q,(res,st)=>{clearTimeout(t);const S=kakao.maps.services.Status;ok(st===S.OK?{code:200,d:{documents:res}}:st===S.ZERO_RESULT?{code:200,d:{documents:[]}}:{code:500})},
+      {location:new kakao.maps.LatLng(p.lat,p.lon),radius:20000,sort:kakao.maps.services.SortBy.DISTANCE})})).catch(()=>({code:403}));
+  return kakaoReq('search/keyword',`query=${encodeURIComponent(q)}&x=${p.lon.toFixed(6)}&y=${p.lat.toFixed(6)}&radius=20000&sort=distance`,key);
+}
+async function findOffice(e,p){
+  const k=`${e.sido} ${e.sgg} ${e.dong}`;if(officeCache.has(k))return officeCache.get(k);
+  const key=kakaoKey();if(!key)return {status:'nokey'};
+  const dn=e.dong.replace(/\s/g,''),city=e.sgg.split(' ')[0];
+  for(const q of [`${e.sgg} ${e.dong} 행정복지센터`,`${e.sgg} ${e.dong} ${/읍$/.test(dn)?'읍사무소':/면$/.test(dn)?'면사무소':'주민센터'}`]){
+    const {code,d}=await kakaoPlaces(q,p,key);if(code!==200||!d||!Array.isArray(d.documents))return {status:'err'};
+    const hit=d.documents.find(x=>{const n=str(x.place_name).replace(/\s/g,'');return n.includes(dn)&&OFFICE_RE.test(n)&&!/(분소|출장소|별관|민원실|센터점)/.test(n)&&str(x.phone)&&str(x.address_name).includes(city)});
+    if(hit){const o={status:'ok',name:str(hit.place_name),tel:str(hit.phone)};officeCache.set(k,o);return o}}
+  const o={status:'none'};officeCache.set(k,o);return o;
+}
+async function updateOffice(p){
+  const e=await emdAt(p);if(p!==(fire||me))return;
+  if(!e){office=null;renderJur();return}
+  if(office&&office.key===emdTxt(e)&&office.status!=='err')return;
+  office={key:emdTxt(e),sgg:e.sgg,dong:e.dong,status:'loading'};renderJur();
+  const o=await findOffice(e,p);if(!office||office.key!==emdTxt(e))return;
+  office={...office,...o};renderJur();
 }
 function renderJur(){
-  const c=$('#jCard');if(!jur){c.innerHTML='';return}
-  const name=officeName(jur),ph=phoneFor(jur,jur.dong);
-  if(ph&&ph.tel){c.innerHTML=`<button class="btn full" id="jCall">관할 ${esc(ph.name||name)}에 전화<br><small>${esc(ph.tel)}</small></button>`;$('#jCall').onclick=()=>callNow(ph.tel)}
-  else{const q=encodeURIComponent(`${jur.sido} ${jur.sgg}청 대표전화`);
-    c.innerHTML=`<div class="jbox"><b>관할 ${esc(name)}</b><span class="note">관할 기관 번호는 아직 앱에 들어 있지 않아요. 산불은 119 신고가 먼저입니다.</span><a class="btn full" href="https://www.google.com/search?q=${q}">${esc(name)} 대표전화 찾기</a></div>`}
+  const c=$('#jCard');if(!jur&&!office){c.innerHTML='';return}
+  let h='';
+  if(office){const nm=`${office.dong} 행정복지센터`;
+    if(office.status==='ok')h+=`<button class="btn full dark col" id="oCall"><span>관할 ${esc(office.name)}에 전화</span><small>${esc(office.tel)}</small></button>`;
+    else if(office.status==='loading')h+=`<div class="jbox"><b>관할 ${esc(nm)}</b><span class="note">대표전화 찾는 중…</span></div>`;
+    else h+=`<div class="jbox"><b>관할 ${esc(nm)}</b><span class="note">${office.status==='nokey'?'번호를 찾으려면 홈 화면의 정확한 주소 설정이 필요해요.':'대표전화를 찾지 못했어요.'}</span><a class="btn full" href="https://www.google.com/search?q=${encodeURIComponent(office.sgg+' '+nm+' 전화번호')}">${esc(nm)} 전화번호 찾기</a></div>`}
+  if(jur){const name=officeName(jur),ph=phoneFor(jur,jur.dong);
+    if(ph&&ph.tel)h+=`<button class="btn full col" id="jCall"><span>관할 ${esc(ph.name||name)}에 전화</span><small>${esc(ph.tel)}</small></button>`;
+    else h+=`<a class="btn full" href="https://www.google.com/search?q=${encodeURIComponent(`${jur.sido} ${jur.sgg}청 대표전화`)}">관할 ${esc(name)} 대표전화 찾기</a>`}
+  h+=`<p class="note">산불은 <b>119 신고가 먼저</b>입니다. 읍·면·동 대표전화는 근무 시간이 아니면 받지 않을 수 있어요.</p>`;
+  c.innerHTML=`<div class="jlist">${h}</div>`;
+  const oc=$('#oCall');if(oc)oc.onclick=()=>callNow(office.tel.replace(/[^0-9]/g,''));
+  const jc=$('#jCall');if(jc){const ph=phoneFor(jur,jur.dong);jc.onclick=()=>callNow(ph.tel)}
 }
 
 /* ── 위치 보며 전화 ── */
