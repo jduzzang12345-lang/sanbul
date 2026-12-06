@@ -92,7 +92,7 @@ async function emdAt(p){const E=await loadEmd();if(!E)return null;const x=p.lon*
 const emdTxt=e=>`${e.sido} ${e.sgg} ${e.dong}`;
 /* 카카오 주소(지번·도로명): 사용자가 넣은 REST API 키로. 앱(APK)에서는 앱이 직접 요청 */
 const KAKAO_BUILTIN='';  /* 배포용 기본 키: APK를 만들 때 build.sh가 채운다 */
-const KAKAO_JS='';  /* 웹(아이폰)용 JavaScript 키: 등록한 웹 주소에서만 동작해서 공개돼도 안전. 배포 때 채운다 */
+const KAKAO_JS='a8651bd5bb0f5f11ed9d07a8a03f8d2c';  /* 웹(아이폰)용 JavaScript 키: 등록한 웹 주소에서만 동작해서 공개돼도 안전. 배포 때 채운다 */
 const kakaoKey=()=>store.get('kakao','')||KAKAO_BUILTIN||(KAKAO_JS&&!NATIVE?'js:'+KAKAO_JS:'');
 let kSdkP=null;
 function kakaoSdk(js){return kSdkP||(kSdkP=new Promise((ok,no)=>{const sc=document.createElement('script');
