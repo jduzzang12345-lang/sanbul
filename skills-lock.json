@@ -1,0 +1,53 @@
+{
+  "skills": {
+    "hyperframes": {
+      "commit": "9452754d821903f3ffd9b463b09c15aa729ca03b",
+      "computedHash": "1a4c616d0d2ef45386aa45d55c20ea8b1388eac092293b388d8e3e22f2ab65e3",
+      "installMode": "copy",
+      "skillPath": "skills/hyperframes/SKILL.md",
+      "source": "heygen-com/hyperframes",
+      "sourceType": "github"
+    },
+    "hyperframes-cli": {
+      "commit": "9452754d821903f3ffd9b463b09c15aa729ca03b",
+      "computedHash": "28ec53826f0db6028607754956668913685088120488d846ab3532c0a687d9ef",
+      "installMode": "copy",
+      "skillPath": "skills/hyperframes-cli/SKILL.md",
+      "source": "heygen-com/hyperframes",
+      "sourceType": "github"
+    },
+    "hyperframes-registry": {
+      "commit": "9452754d821903f3ffd9b463b09c15aa729ca03b",
+      "computedHash": "cfcf1f25e3591f334dc98e237daf135c89d68f06c1994a18a621fca5cee1c392",
+      "installMode": "copy",
+      "skillPath": "skills/hyperframes-registry/SKILL.md",
+      "source": "heygen-com/hyperframes",
+      "sourceType": "github"
+    },
+    "media-use": {
+      "commit": "9452754d821903f3ffd9b463b09c15aa729ca03b",
+      "computedHash": "0e863d6f62c1ecf9f8a675436a6fcbf562d762a4a99831261cb7bba9c670a7d2",
+      "installMode": "copy",
+      "skillPath": "skills/media-use/SKILL.md",
+      "source": "heygen-com/hyperframes",
+      "sourceType": "github"
+    },
+    "reverse-any-video": {
+      "commit": "9452754d821903f3ffd9b463b09c15aa729ca03b",
+      "computedHash": "629189d5276f0611af7be5de4dca269fe26bac207ed978bb43e2235f5f0fb9ad",
+      "installMode": "copy",
+      "skillPath": "skills/reverse-any-video/SKILL.md",
+      "source": "heygen-com/hyperframes",
+      "sourceType": "github"
+    },
+    "style-sampling": {
+      "commit": "9452754d821903f3ffd9b463b09c15aa729ca03b",
+      "computedHash": "252b0519559a5678fad96ea7e6849f9433237fec7becf6bc4bcf63d8529781be",
+      "installMode": "copy",
+      "skillPath": "skills/style-sampling/SKILL.md",
+      "source": "heygen-com/hyperframes",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}
