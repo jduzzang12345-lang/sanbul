@@ -5,7 +5,7 @@ const store={get(k,d){try{const v=localStorage.getItem('sb-'+k);return v==null?d
 const NATIVE=window.SanbulApp||null;
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const cl=(v,a,b)=>Math.max(a,Math.min(b,v));
-let toastT;function toast(t){const e=$('#toast');e.textContent=t;e.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>e.hidden=true,2600)}
+let toastT;function toast(t){const e=$('#toast');e.hidden=false;e.textContent=t;clearTimeout(toastT);toastT=setTimeout(()=>e.hidden=true,2600)}
 
 /* ── 위치 계산: 국가지점번호(UTM-K, 10m 격자) ── */
 function utmk(lat,lon){
@@ -286,7 +286,7 @@ function setSliders(w){[['sH','hum'],['sW','wind'],['sD','dry'],['sT','temp']].f
 function readSliders(){return {hum:+$('#sH').value,wind:+$('#sW').value,dry:+$('#sD').value,temp:+$('#sT').value}}
 function renderRisk(w,live){
   const sc=riskScore(w),i=sc<25?0:sc<50?1:sc<72?2:3,L=LV[i];
-  $('#lv').textContent=L.n;$('#score').textContent=`위험 점수 ${sc} / 100`;$('#adv').textContent=L.t;
+  $('#lv').textContent=L.n;$('#lv').classList.remove('wait');$('#score').textContent=`위험 점수 ${sc} / 100`;$('#adv').textContent=L.t;
   $('#wT').textContent=Math.round(w.temp);$('#wH').textContent=Math.round(w.hum);$('#wW').textContent=(+w.wind).toFixed(1);$('#wD').textContent=w.dry+'일';
   $('#oH').textContent=Math.round(w.hum)+'%';$('#oW').textContent=(+w.wind).toFixed(1)+' m/s';$('#oD').textContent=w.dry+'일';$('#oT').textContent=Math.round(w.temp)+'℃';
   drawScene(sc/100,i);
@@ -313,7 +313,7 @@ async function loadWeather(force){
   $('#regName').textContent=region;
   const key='wx-'+region,old=store.get(key,null);
   if(old&&!force&&Date.now()-old.at<18e5){W=old;setSliders(W);renderRisk(W);meta.textContent=metaTxt(W,'실시간');return}
-  meta.textContent=region==='내 위치'?'위치 확인 중…':'날씨 불러오는 중…';
+  meta.textContent=region==='내 위치'?'위치 확인 중…':'날씨 불러오는 중…';if(!W){$('#lv').textContent='확인 중';$('#lv').classList.add('wait');$('#score').textContent=''}
   try{
     let c;if(region==='내 위치'){const p=await locate(false);c=[p.lat,p.lon];revGeo(p).then(a=>{if(a&&region==='내 위치'&&my===wxSeq)$('#regName').textContent=a.split(' ').slice(-2).join(' ')})}else c=RC[region];
     if(my!==wxSeq)return;meta.textContent='날씨 불러오는 중…';
@@ -324,7 +324,7 @@ async function loadWeather(force){
     if(old){W=old;setSliders(old);renderRisk(old);meta.textContent=metaTxt(old,'저장된 값');return}
     meta.textContent=e&&e.code===1?'위치 권한이 없어요. 오른쪽 위에서 지역을 골라 주세요.':'날씨를 불러오지 못했어요. 인터넷을 확인해 주세요.';
     $('#adv').textContent='날씨를 받으면 위험도를 보여드립니다. 아래 "날씨를 바꿔 위험도 보기"로 직접 넣어볼 수도 있어요.';
-    if(!W){const d={hum:45,wind:3,dry:3,temp:10};setSliders(d);drawScene(.3,1)}
+    if(!W){const d={hum:45,wind:3,dry:3,temp:10};setSliders(d);drawScene(.3,1);$('#lv').textContent='확인 못 함';$('#lv').classList.add('wait');$('#score').textContent='새로고침을 눌러 다시 시도하세요'}
   }
 }
 const metaTxt=(w,l)=>`${l} · ${new Date(w.at).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'numeric',minute:'2-digit'})} · Open-Meteo`;
@@ -386,7 +386,7 @@ function relText(){
   $('#fRel').textContent=r.d<30?'지금 표시된 곳은 내 위치입니다.':`내 위치에서 ${r.dir}쪽으로 ${fmtD(r.d)}`;
 }
 $('#toCall').onclick=()=>go('call');
-$('#call119').onclick=()=>callNow('119');
+$('#call119').onclick=()=>{navigator.vibrate&&navigator.vibrate(20);callNow('119')};
 $('#cMap').onclick=()=>{if(!fire&&me)fire={...me};go('report')};
 $('#cG').onclick=()=>{const p=fire||me;if(p)location.href=mapLink(p)};
 
@@ -416,24 +416,31 @@ document.addEventListener('click',e=>{if(e.target.id==='chkReset'){chk={};store.
 chkProg();
 
 /* ── 시트 ── */
-function openSheet(s){$(s).classList.add('on');if(s==='#sheet'){$('#shGrid').textContent=me?(gridNo(me.lat,me.lon)||'—'):'확인 중';if(!me)locate(false).then(p=>$('#shGrid').textContent=gridNo(p.lat,p.lon)||'—').catch(()=>$('#shGrid').textContent='위치 권한 필요')}}
-function closeSheets(){$$('.sheet').forEach(x=>x.classList.remove('on'))}
-$('#fab').onclick=()=>openSheet('#sheet');
+/* 시트: 열면 안으로 초점 이동, Tab은 시트 안에서만, 닫으면 연 버튼으로 초점 복귀 */
+const FOC='button:not([hidden]),a[href],input,textarea,[tabindex]:not([tabindex="-1"])';
+let sheetOpener=null;
+function openSheet(s){const el=$(s);if(!el.classList.contains('on'))sheetOpener=document.activeElement;el.classList.add('on');
+  const pressed=el.querySelector('[aria-pressed=true]'),first=pressed||el.querySelector('.pan '+FOC.split(',').join(',.pan '));if(first)requestAnimationFrame(()=>first.focus({preventScroll:true}));if(s==='#sheet'){$('#shGrid').textContent=me?(gridNo(me.lat,me.lon)||'—'):'확인 중';if(!me)locate(false).then(p=>$('#shGrid').textContent=gridNo(p.lat,p.lon)||'—').catch(()=>$('#shGrid').textContent='위치 권한 필요')}}
+function closeSheets(restore=true){const open=$$('.sheet.on');if(!open.length)return;open.forEach(x=>x.classList.remove('on'));
+  const o=sheetOpener;sheetOpener=null;if(restore&&o&&o.isConnected&&o.offsetParent!==null)o.focus({preventScroll:true})}
+$('#fab').onclick=()=>{navigator.vibrate&&navigator.vibrate(12);openSheet('#sheet')};
 document.addEventListener('click',e=>{const g=e.target.closest('[data-go]');if(g){if(g.dataset.go==='report')fire=null;closeSheets();go(g.dataset.go);return}if(e.target.closest('[data-close]'))closeSheets()});
-addEventListener('keydown',e=>{if(e.key==='Escape')closeSheets()});
+addEventListener('keydown',e=>{const sh=$('.sheet.on');if(!sh)return;if(e.key==='Escape'){closeSheets();return}
+  if(e.key==='Tab'){const f=[...sh.querySelectorAll(FOC)].filter(x=>x.offsetParent!==null);if(!f.length)return;const a=f[0],z=f[f.length-1];
+    if(e.shiftKey&&(document.activeElement===a||!sh.contains(document.activeElement))){e.preventDefault();z.focus()}else if(!e.shiftKey&&(document.activeElement===z||!sh.contains(document.activeElement))){e.preventDefault();a.focus()}}});
 
 /* ── 화면 이동 ── */
 const TITLES={home:'산불조심',map:'위치 번호 찾기',report:'불 위치 정하기',call:'119 신고 전화',guide:'안전 수칙'};
 function go(n){if(location.hash==='#'+n)route();else location.hash=n}
 function route(){
-  closeSheets();
+  closeSheets(false);
   let n=location.hash.slice(1)||'home';
   const gk=n.startsWith('guide-')?n.slice(6):null;
   if(gk&&!G[gk])n='guide';
   const scr=gk&&G[gk]?'guide-detail':(['home','map','report','call','guide'].includes(n)?n:'home');
   $$('.screen').forEach(s=>s.classList.toggle('on',s.dataset.s===scr));
-  $$('.tabs a').forEach(a=>a.classList.toggle('on',a.dataset.t===n||(a.dataset.t==='guide'&&gk&&gk!=='law')));
-  $('#title').textContent=gk&&G[gk]?G[gk].t:TITLES[scr];
+  $$('.tabs a').forEach(a=>{const on=a.dataset.t===n||(a.dataset.t==='guide'&&gk&&gk!=='law');a.classList.toggle('on',on);on?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')});
+  const ttl=gk&&G[gk]?G[gk].t:TITLES[scr];$('#title').textContent=ttl;document.title=scr==='home'?'산불조심':ttl+' · 산불조심';
   $('#regChip').hidden=scr!=='home';$('#back').hidden=!(scr==='report'||scr==='call'||scr==='guide-detail');
   document.body.classList.toggle('calling',scr==='call');
   if(wake&&scr!=='call'){wake.release().catch(()=>{});wake=null}

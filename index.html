@@ -25,13 +25,22 @@
 :root{color-scheme:light dark;
 --bg:light-dark(#f4efe2,#0d1611);--card:light-dark(#fffbf2,#16241c);--card2:light-dark(#efe7d5,#1d2f24);
 --ink:light-dark(#17231b,#eef3ea);--mute:light-dark(#5b6a5f,#a3b5a7);--line:light-dark(#e1d7c2,#283b2f);
---forest:#1f5b3b;--deep:#123222;--flame:#d9401a;--flame2:#ff7a3d;--sun:#f2b33d}
+--forest:#1f5b3b;--deep:#123222;--flame:#d9401a;--flame2:#ff7a3d;--sun:#f2b33d;
+/* 대비 4.5:1 이상: 불꽃색 글자는 --flame-ink, 흰 글자 얹는 버튼은 --flame-btn */
+--flame-ink:light-dark(#b4330e,#ff8a5c);--flame-btn:#c2370f;--ok-ink:light-dark(#1d7a3a,#5fcf86)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans KR",system-ui,sans-serif;word-break:keep-all;overflow-wrap:break-word;overflow-x:clip}
 h1,h2,h3,.disp{font-family:"Black Han Sans","Noto Sans KR",sans-serif;font-weight:400;line-height:1.1;margin:0;text-wrap:balance}
 button{font:inherit;color:inherit;cursor:pointer}
+button,a,label,summary,input{touch-action:manipulation}
+.sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+/* 누름 피드백: 눌렀는지 바로 보이게 */
+.btn,.opt,.quick button,.menu button,.links a,.chips button,.mapbtns button,.chip,.tabs a,.install button{transition:transform .12s ease-out,background-color .15s,border-color .15s,filter .15s}
+.btn:active,.opt:active,.quick button:active,.menu button:active,.links a:active,.chips button:active,.mapbtns button:active,.chip:active,.install button:active{transform:scale(.97)}
+.tabs .fab:active span{transform:scale(.94)}.tabs .fab span{transition:transform .12s ease-out}
+@media(hover:hover){.btn:hover,.opt:hover,.quick button:hover,.links a:hover,.chips button:hover{border-color:color-mix(in srgb,var(--forest) 45%,var(--line))}.btn.pri:hover{filter:brightness(1.08)}.menu button:hover{background:var(--card2)}}
 a{color:inherit}
 :focus-visible{outline:3px solid var(--flame2);outline-offset:2px}
 [hidden]{display:none!important}
@@ -47,7 +56,7 @@ svg.i{width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-widt
 .screen{display:none;padding:16px 16px calc(110px + env(safe-area-inset-bottom));max-width:720px;margin:0 auto}
 .screen.on{display:block}
 .season{display:flex;align-items:center;gap:10px;background:var(--card2);border-radius:14px;padding:10px 14px;font-weight:500;font-size:15px}
-.season b{color:var(--flame)}
+.season b{color:var(--flame-ink)}
 .card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:16px}
 .stack{display:grid;gap:14px}
 
@@ -57,6 +66,8 @@ svg.i{width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-widt
 .risk svg.scene{position:absolute;inset:0;width:100%;height:100%}
 .risk .txt{position:relative;padding:18px;align-self:start}
 .risk .lv{font-family:"Black Han Sans";font-size:clamp(44px,13vw,60px);line-height:1;text-shadow:0 2px 0 #0003}
+.risk .lv{margin-top:8px}
+.risk .lv.wait{font-size:clamp(28px,8vw,36px);opacity:.9}
 .risk .sub{font-size:14px;opacity:.95;margin-top:6px}
 .risk .adv{position:relative;grid-column:1/-1;background:#0d1f15cc;padding:12px 18px;font-size:15px;backdrop-filter:blur(4px)}
 .tag{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:99px;background:#ffffff2e;vertical-align:middle;margin-left:6px}
@@ -98,20 +109,20 @@ details.sim summary::after{content:"＋";color:var(--mute)}details.sim[open] sum
 .rv{font-weight:700;overflow-wrap:anywhere}
 .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:52px;padding:10px 16px;border-radius:16px;border:1.5px solid var(--line);background:var(--card);font-weight:700;text-decoration:none;text-align:center}
-.btn.pri{background:var(--flame);border-color:var(--flame);color:#fff}
+.btn.pri{background:var(--flame-btn);border-color:var(--flame-btn);color:#fff}
 .btn.dark{background:var(--deep);border-color:var(--deep);color:#fff}
 .btn.full{width:100%}
 .btn.col{flex-direction:column;gap:2px}.btn.col small{font-size:15px;font-weight:500;opacity:.85;letter-spacing:.02em}
 .kin{width:100%;min-height:52px;padding:10px 14px;border-radius:14px;border:1.5px solid var(--line);background:var(--card);color:inherit;font:inherit;font-size:16px}
-.kst{font-size:14px;font-weight:700;min-height:1.2em}.kst.ok{color:#1d7a3a}.kst.bad{color:var(--flame)}
+.kst{font-size:14px;font-weight:700;min-height:1.2em}.kst.ok{color:var(--ok-ink)}.kst.bad{color:var(--flame-ink)}
 .ksteps{margin:0;padding-left:20px;display:grid;gap:4px}
 .krow{display:grid;grid-template-columns:1fr 2fr;gap:8px}
-.khint{display:block;margin-top:8px;padding:0;border:0;background:none;color:var(--flame);font:inherit;font-size:13px;font-weight:700;text-decoration:underline;text-align:left}
+.khint{display:block;margin-top:8px;padding:0;border:0;background:none;color:var(--flame-ink);font:inherit;font-size:14px;font-weight:700;text-decoration:underline;text-align:left;min-height:44px}
 .leaflet-container{font:13px "Noto Sans KR",sans-serif}
 
 /* 신고 단계 */
 .steps{display:flex;gap:6px;margin-bottom:4px}
-.steps i{flex:1;height:6px;border-radius:9px;background:var(--line)}.steps i.on{background:var(--flame)}
+.steps i{flex:1;height:6px;border-radius:9px;background:var(--line)}.steps i.on{background:var(--flame-btn)}
 .stepT{display:flex;align-items:baseline;gap:8px}
 .stepT h2{font-size:26px}.stepT span{color:var(--mute);font-size:14px}
 .rel{background:var(--card2);border-radius:14px;padding:10px 14px;font-weight:500}
@@ -152,15 +163,15 @@ textarea{width:100%;min-height:90px;font:inherit;font-size:16px;padding:12px;bor
 .law div{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px}
 .law b{display:block;margin-bottom:4px}
 .law p{margin:0 0 8px;color:var(--mute);font-size:15px}
-.pen{display:inline-block;background:color-mix(in srgb,var(--flame) 14%,transparent);color:var(--flame);font-weight:700;font-size:14px;padding:4px 10px;border-radius:10px}
+.pen{display:inline-block;background:color-mix(in srgb,var(--flame) 14%,transparent);color:var(--flame-ink);font-weight:700;font-size:14px;padding:4px 10px;border-radius:10px}
 .note{font-size:13px;color:var(--mute);margin:0}
 
 /* 하단 탭 + 신고 버튼 */
 .tabs{position:fixed;left:0;right:0;bottom:0;z-index:1000;background:var(--deep);display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:end;padding:0 4px env(safe-area-inset-bottom)}
 .tabs a{display:grid;justify-items:center;gap:2px;min-height:64px;padding-top:10px;color:#a9c2b1;text-decoration:none;font-size:12px;font-weight:500}
-.tabs a.on{color:#fff}.tabs a.on svg{color:var(--sun)}
+.tabs a.on{color:#fff;font-weight:700}.tabs a.on svg{color:var(--sun)}
 .tabs .fab{display:grid;justify-items:center;gap:2px;border:0;background:none;color:#fff;font-size:12px;font-weight:700;padding-bottom:8px}
-.tabs .fab span{width:66px;height:66px;margin-top:-26px;border-radius:50%;background:radial-gradient(circle at 35% 30%,var(--flame2),var(--flame) 70%);display:grid;place-items:center;box-shadow:0 6px 16px #d9401a66,0 0 0 5px var(--deep)}
+.tabs .fab span{width:66px;height:66px;margin-top:-26px;border-radius:50%;background:radial-gradient(circle at 35% 30%,var(--flame2),var(--flame-btn) 70%);display:grid;place-items:center;box-shadow:0 6px 16px #d9401a66,0 0 0 5px var(--deep)}
 .tabs .fab svg{width:30px;height:30px}
 
 .sheet{position:fixed;inset:0;z-index:1100;display:none}
@@ -175,14 +186,14 @@ textarea{width:100%;min-height:90px;font:inherit;font-size:16px;padding:12px;bor
 .opt b{display:block;font-size:17px}.opt small{color:var(--mute);font-size:13px}
 .install{display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:var(--card2);border-radius:14px;padding:10px 14px;font-size:14px}
 .install button{min-height:40px;border-radius:10px;border:0;padding:6px 12px;font-weight:700;background:var(--deep);color:#fff}
-.say{display:grid;gap:6px;border:2px solid var(--flame);background:var(--card)}
+.say{display:grid;gap:6px;border:2px solid var(--flame-btn);background:var(--card)}
 .say .line{margin:0;font-size:20px;font-weight:700;line-height:1.4}
-.gbig{font-family:"Black Han Sans";font-size:clamp(44px,14vw,64px);line-height:1.05;color:var(--flame);letter-spacing:.02em;font-variant-numeric:tabular-nums}
+.gbig{font-family:"Black Han Sans";font-size:clamp(44px,14vw,64px);line-height:1.05;color:var(--flame-ink);letter-spacing:.02em;font-variant-numeric:tabular-nums}
 .spell{font-size:18px;font-weight:700;color:var(--mute);letter-spacing:.04em}
 body.calling .tabs{display:none}
 body.calling .screen{padding-bottom:calc(120px + env(safe-area-inset-bottom))}
 .callbar{position:fixed;left:0;right:0;bottom:0;z-index:1000;padding:12px 16px calc(12px + env(safe-area-inset-bottom));background:linear-gradient(transparent,var(--bg) 30%)}
-.callbar .btn{width:100%;max-width:688px;margin:0 auto;display:flex;min-height:68px;font-size:22px;border-radius:20px;box-shadow:0 8px 20px #d9401a55}
+.callbar .btn{width:100%;max-width:688px;margin:0 auto;display:flex;min-height:68px;font-size:22px;border-radius:20px;box-shadow:0 8px 20px #c2370f55}
 .callbar svg{width:28px;height:28px}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 @media(max-width:360px){.wx b{font-size:19px}.risk{grid-template-columns:minmax(0,1fr)}}
@@ -193,7 +204,7 @@ body.calling .screen{padding-bottom:calc(120px + env(safe-area-inset-bottom))}
 <header class="bar">
   <button class="back" id="back" hidden aria-label="뒤로"><svg class="i" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
   <h1 id="title">산불조심</h1>
-  <button class="chip" id="regChip" aria-label="지역 바꾸기"><svg class="i" viewBox="0 0 24 24" style="width:18px;height:18px"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg><span id="regName">내 위치</span></button>
+  <button class="chip" id="regChip"><svg class="i" viewBox="0 0 24 24" style="width:18px;height:18px"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg><span><span class="sr">지역 바꾸기, 지금 지역: </span><span id="regName">내 위치</span></span></button>
 </header>
 
 <!-- 홈 -->
@@ -203,7 +214,7 @@ body.calling .screen{padding-bottom:calc(120px + env(safe-area-inset-bottom))}
     <div class="season" id="season"></div>
     <section class="risk" id="risk" aria-live="polite">
       <svg class="scene" id="scene" viewBox="0 0 400 280" preserveAspectRatio="xMidYMax slice" aria-hidden="true"></svg>
-      <div class="txt"><div class="sub">오늘 산불 위험 <span class="tag">추정</span></div><div class="lv" id="lv">—</div><div class="sub" id="score"></div></div>
+      <div class="txt"><div class="sub">오늘 산불 위험 <span class="tag">추정</span></div><div class="lv wait" id="lv">확인 중</div><div class="sub" id="score"></div></div>
       <div></div>
       <div class="adv" id="adv">날씨를 불러오는 중입니다.</div>
     </section>
@@ -233,7 +244,7 @@ body.calling .screen{padding-bottom:calc(120px + env(safe-area-inset-bottom))}
       <a href="#" id="kOpen">정확한 주소 설정<small id="kOpenSt" style="font-weight:400;color:var(--mute)"></small></a>
     </div>
     <p class="note" style="margin-top:18px;text-align:center;font-size:13px;line-height:1.6">개발자 <b>정동욱</b><br><span style="display:inline-flex;align-items:center;gap:6px;vertical-align:middle"><img src="icons/org-logo.png" alt="" width="28" height="28" style="border-radius:50%;box-shadow:0 0 0 1px var(--line)">영주시 하망동행정복지센터</span></p>
-    <p class="note" style="margin-top:14px;font-size:11px">자료 출처: 읍·면·동 경계 통계청 SGIS(공공누리 제1유형)·vuski/admdongkor(CC BY 4.0) · 시·군·구 경계 korea-sigungu-geocoding(MIT) · 지번·도로명 주소 카카오(설정 시) · 지도·길 이름 © OpenStreetMap 기여자 · 날씨 Open-Meteo</p>
+    <p class="note" style="margin-top:14px;font-size:12px">자료 출처: 읍·면·동 경계 통계청 SGIS(공공누리 제1유형)·vuski/admdongkor(CC BY 4.0) · 시·군·구 경계 korea-sigungu-geocoding(MIT) · 지번·도로명 주소 카카오(설정 시) · 지도·길 이름 © OpenStreetMap 기여자 · 날씨 Open-Meteo</p>
   </div>
 </main>
 
@@ -329,7 +340,7 @@ body.calling .screen{padding-bottom:calc(120px + env(safe-area-inset-bottom))}
   <div class="pan">
     <div class="grab"></div>
     <h2 id="shT">산불 신고</h2>
-    <button class="opt" id="shCall"><span class="ic" style="background:#d9401a"><svg class="i" viewBox="0 0 24 24"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/></svg></span><span><b>119 전화 (위치 보며 말하기)</b><small>내 국가지점번호: <span id="shGrid">확인 중</span></small></span></button>
+    <button class="opt" id="shCall"><span class="ic" style="background:var(--flame-btn)"><svg class="i" viewBox="0 0 24 24"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/></svg></span><span><b>119 전화 (위치 보며 말하기)</b><small>내 국가지점번호: <span id="shGrid">확인 중</span></small></span></button>
     <button class="opt" data-go="report" data-close><span class="ic" style="background:#123222"><svg class="i" viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg></span><span><b>불 위치를 지도에서 정하고 전화</b><small>불이 멀리 보일 때. 거리·방향을 계산해 드려요</small></span></button>
     <button class="opt" data-close style="justify-content:center;min-height:52px">닫기</button>
   </div>
@@ -362,7 +373,7 @@ body.calling .screen{padding-bottom:calc(120px + env(safe-area-inset-bottom))}
   </div>
 </div>
 
-<div class="toast" id="toast" hidden></div>
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
 <script src="vendor/leaflet/leaflet.js"></script>
 <script src="app.js"></script>

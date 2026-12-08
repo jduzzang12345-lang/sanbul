@@ -1,5 +1,5 @@
 // 산불조심 오프라인 지원: 앱 화면은 캐시, 날씨는 항상 네트워크
-const V = 'sanbul-v13';
+const V = 'sanbul-v14';
 const SHELL = ['./', 'index.html', 'app.js', 'manifest.webmanifest', 'sigungu.json', 'emd.json', 'phones.json', 'vendor/leaflet/leaflet.js', 'vendor/leaflet/leaflet.css', 'icons/icon-192.png', 'icons/icon-512.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(V).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
